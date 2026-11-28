@@ -31,7 +31,7 @@ function railHtml(deals, query, counts) {
   const n = activeCount(query);
   return `
     <label class="rail-search"><span class="sr">Search deals</span>
-      <input id="search" type="search" placeholder="Search product, brand, store or code" value="${esc(query.q)}" autocomplete="off"></label>
+      <input id="search" type="search" placeholder="Search ${deals.length} deals" value="${esc(query.q)}" autocomplete="off"></label>
     <label class="rail-sort">Sort by
       <select id="sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}"${k === query.sort ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
     <h4>At least off</h4>
@@ -39,7 +39,7 @@ function railHtml(deals, query, counts) {
       ${MIN_STEPS.map((m) => `<button type="button" class="seg-btn" data-min="${m}" aria-pressed="${query.min === m}">${m ? `${m}%+` : 'Any'}<b>${counts.mins.get(m) ?? 0}</b></button>`).join('')}
     </div>
     <h4>Is it really a deal?</h4>
-    <ul class="checks">${VERDICT_ORDER.map((v) => checkHtml('verdict', v, `<span class="verdict ${VERDICTS[v].cls}">${VERDICTS[v].label}</span>`, counts.verdicts.get(v) ?? 0, query.verdicts.includes(v), VERDICTS[v].blurb)).join('')}</ul>
+    <ul class="checks">${VERDICT_ORDER.filter((v) => (counts.verdicts.get(v) ?? 0) > 0 || query.verdicts.includes(v)).map((v) => checkHtml('verdict', v, `<span class="verdict ${VERDICTS[v].cls}">${VERDICTS[v].label}</span>`, counts.verdicts.get(v) ?? 0, query.verdicts.includes(v), VERDICTS[v].blurb)).join('')}</ul>
     <h4>Category</h4>
     <div class="chips">${facetValues(deals, 'category').map((c) => chipHtml('cat', c, counts.cats.get(c) ?? 0, query.cats.includes(c))).join('')}</div>
     <h4>Store</h4>
@@ -84,13 +84,23 @@ function resultsHeadHtml(shown, total, query) {
     </div>`;
 }
 
+/**
+ * The price meter: a bar as long as the usual price, filled to the sale price, with a tick for every other store's
+ * price the source named. Only the deal's own numbers are drawn; there is no price history behind it.
+ */
+function meterHtml(deal) {
+  const pct = (p) => Math.max(2, Math.min(100, (p / deal.was) * 100)).toFixed(1);
+  const ticks = (deal.others ?? []).map((o) => `<b style="left:${pct(o.price)}%" title="${esc(o.store)} ${money(o.price)}"></b>`).join('');
+  return `<span class="meter" data-v="${deal._verdict}" title="${money(deal.price)} of ${money(deal.was)}"><i style="width:${pct(deal.price)}%"></i>${ticks}</span>`;
+}
+
 /** "3 stores · best here by $10" when the source named the product elsewhere, linking to the comparison. */
 function compareHtml(deal) {
   const others = deal.others ?? [];
   if (!others.length) return '';
   const other = bestOther(deal);
   const gap = other.price - deal.price;
-  const text = gap > 0.005 ? `best here by ${money(gap)}` : gap < -0.005 ? `${money(-gap)} less at ${esc(other.store)}` : 'same price';
+  const text = gap > 0.005 ? `best here by ${money(gap)}` : gap < -0.005 ? `${money(-gap)} less at ${esc(other.store)}` : 'tied lowest';
   return `<a class="cmp" href="#/deal/${encodeURIComponent(deal.id)}">${others.length + 1} stores · ${text}</a>`;
 }
 
@@ -108,6 +118,7 @@ function topPicksHtml(top, latest) {
       <h2><a href="#/deal/${encodeURIComponent(deal.id)}">${esc(deal.product)}</a></h2>
       <p class="pick-why">${esc(verdictReason(deal))}</p>
       <p class="pick-price"><strong>${money(deal.price)}</strong> <span class="was">${money(deal.was)}</span> <span class="off-tag">−${percent(deal._off)}</span></p>
+      ${meterHtml(deal)}
       <p class="meta"><span class="store-tag">${esc(deal.store)}</span><span class="when">checked ${checkedShort(deal.checked, latest)}</span>${deal.code ? `<span class="code">${esc(deal.code)}</span>` : ''}</p>
       <p class="meta">read at ${esc(host(deal.sourceUrl))}${compareHtml(deal)}</p>
       <a class="btn btn-hot btn-wide" href="${esc(deal.url)}" target="_blank" rel="noopener">Shop at ${esc(deal.store)} ↗</a>
@@ -126,7 +137,7 @@ function rowHtml(deal, latest, extra = '') {
         <p class="row-why">${esc(verdictReason(deal))}</p>
         <p class="meta">${metaHtml(deal, latest)}</p>
       </div>
-      <div class="row-price"><span class="was">${money(deal.was)}</span><strong>${money(deal.price)}</strong></div>
+      <div class="row-price"><span class="was">${money(deal.was)}</span><strong>${money(deal.price)}</strong>${meterHtml(deal)}</div>
       <div class="row-off"><span class="off">−${percent(deal._off)}</span><span class="muted">save ${money(deal._saved)}</span></div>
       <div class="row-act"><a class="btn btn-hot" href="${esc(deal.url)}" target="_blank" rel="noopener">Go to store ↗</a><span class="score-dot">Score ${deal._score}</span></div>
     </article>`;

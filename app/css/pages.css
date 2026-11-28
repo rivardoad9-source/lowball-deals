@@ -78,6 +78,14 @@
   padding: 7px 14px; background: var(--card); border: 1px solid var(--rule); border-top: 0; border-left: 5px solid var(--routine);
 }
 .row-phone-only { display: none; }
+.meter { position: relative; display: block; height: 7px; margin-top: 4px; border-radius: 4px; background: var(--rule); }
+.meter i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--good); }
+.meter[data-v="low"] i, .meter[data-v="match"] i { background: var(--low); }
+.meter[data-v="routine"] i { background: var(--routine); }
+.meter[data-v="padded"] i { background: var(--padded); }
+.meter b { position: absolute; top: -3px; width: 2px; height: 13px; margin-left: -1px; background: var(--ink); }
+.pick .meter { background: #3a3833; margin: 2px 0 3px; }
+.pick .meter b { background: #fff; }
 .row[data-v="low"], .row[data-v="match"] { border-left-color: var(--low); }
 .row[data-v="good"] { border-left-color: var(--good); }
 .row[data-v="padded"] { border-left-color: var(--padded); }
