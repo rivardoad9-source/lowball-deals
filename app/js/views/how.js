@@ -5,6 +5,7 @@ import { VERDICTS, VERDICT_ORDER } from '../verdict.js';
 export function renderHow(el, deals, sources) {
   const byVerdict = new Map();
   for (const d of deals) byVerdict.set(d._verdict, (byVerdict.get(d._verdict) ?? 0) + 1);
+  const storeReads = deals.filter((d) => /product page$/i.test(d.source)).length;
   el.innerHTML = `
     <article class="how">
       <h1>How Lowball checks a deal</h1>
@@ -12,7 +13,7 @@ export function renderHow(el, deals, sources) {
       <ol class="steps">
         <li><strong>Find.</strong> Black Friday listings at stores and in deal roundups published from Nov 26 on. Older posts are left out, so no earlier sale's price slips in.</li>
         <li><strong>Read.</strong> Product, store, sale price, usual price (with the name the page gives it: list price, MSRP, regular price), code or condition, and the link to the product at the store.</li>
-        <li><strong>Check.</strong> The discount is worked out from the two prices, never copied. Where the source names the same product at other stores, their prices are kept for the comparison table.</li>
+        <li><strong>Check.</strong> The discount is worked out from the two prices, never copied. Where the source names the same product at other stores, their prices are kept for the comparison table. ${storeReads} prices were read again on the store's own product page, and where it differed the store's price replaced the roundup's. A deal whose link could not be shown to open its product, or whose source gave only rounded prices, was left out.</li>
         <li><strong>Judge.</strong> Each deal gets a verdict from the evidence it carries (below) and a score from 1 to 99 that weighs the cut and that evidence.</li>
       </ol>
       <h2>What the verdicts mean</h2>

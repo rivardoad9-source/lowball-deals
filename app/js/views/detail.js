@@ -27,7 +27,7 @@ export function renderDetail(el, deals, id) {
         <h3>Same product, other stores</h3>
         <table class="ladder">
           <thead><tr><th>Store</th><th>Price</th><th>vs. here</th></tr></thead>
-          <tbody>${ladder.map((r) => `<tr class="${r.here ? 'is-here' : ''}"><td>${esc(r.store)}${r.here ? ' <span class="muted">(this deal)</span>' : ''}</td><td>${money(r.price)}</td><td>${r.here ? '—' : r.price > deal.price ? `<span class="beat">+${money(r.price - deal.price)}</span>` : `<span class="off">${money(r.price - deal.price)}</span>`}</td></tr>`).join('')}</tbody>
+          <tbody>${ladder.map((r) => `<tr class="${r.here ? 'is-here' : ''}"><td>${esc(r.store)}${r.here ? ' <span class="muted">(this deal)</span>' : ''}</td><td>${money(r.price)}</td><td>${ladderGap(r, deal)}</td></tr>`).join('')}</tbody>
         </table>
         ${ladder.length === 1 ? `<p class="muted small">${esc(deal.source)} named no other store for this product when we read it.</p>` : `<p class="muted small">Other stores' prices as ${esc(deal.source)} listed them at the same check.</p>`}
         <h3>Where this price was read</h3>
@@ -52,6 +52,15 @@ export function renderDetail(el, deals, id) {
     </div>
     ${related.length ? `<h3 class="related-h">More ${esc(deal.category.toLowerCase())} deals</h3><div class="related">${related.map(relatedHtml).join('')}</div>` : ''}`;
   window.scrollTo(0, 0);
+}
+
+/** How another store's price compares with this deal's: dearer in green (this deal wins), cheaper in red, or the same. */
+function ladderGap(row, deal) {
+  if (row.here) return '—';
+  const gap = Math.round((row.price - deal.price) * 100) / 100;
+  if (gap > 0) return `<span class="beat">+${money(gap)} more</span>`;
+  if (gap < 0) return `<span class="off">${money(-gap)} less</span>`;
+  return '<span class="muted">same price</span>';
 }
 
 function relatedHtml(d) {

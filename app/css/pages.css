@@ -77,6 +77,7 @@
   display: grid; grid-template-columns: 112px minmax(0, 1fr) 92px 74px 116px; gap: 4px 14px; align-items: center;
   padding: 7px 14px; background: var(--card); border: 1px solid var(--rule); border-top: 0; border-left: 5px solid var(--routine);
 }
+.row-phone-only { display: none; }
 .row[data-v="low"], .row[data-v="match"] { border-left-color: var(--low); }
 .row[data-v="good"] { border-left-color: var(--good); }
 .row[data-v="padded"] { border-left-color: var(--padded); }
@@ -168,6 +169,8 @@
   .picks { grid-template-columns: 1fr; }
   .pick:nth-child(n + 2) { display: none; }
   .pick h2 { min-height: 0; }
+  .row-phone-only { display: grid; }
+  .row .meta { flex-wrap: wrap; white-space: normal; }
   .row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px; }
   .row-tags { grid-column: 1 / -1; display: flex; gap: 6px; }
   .row-main { grid-column: 1 / -1; }

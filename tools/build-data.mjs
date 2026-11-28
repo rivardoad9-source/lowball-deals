@@ -3,7 +3,7 @@
 // missing field, a sale price not under the usual price, a non-https link or a check time outside Nov 26-30 2026 is
 // left out and printed. Duplicate product+store pairs keep the most recent check.
 //   node tools/build-data.mjs research/deals-A.json research/deals-B.json ...
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 
 const CATEGORIES = new Set(['TVs', 'Audio', 'Laptops', 'Tablets & phones', 'Gaming', 'Smart home', 'Vacuums', 'Kitchen', 'Home', 'Tools',
   'Toys & LEGO', 'Beauty', 'Fashion', 'Outdoor & fitness', 'Wearables', 'Computer gear']);
@@ -54,9 +54,43 @@ function check(row) {
 const files = process.argv.slice(2);
 const kept = new Map();
 let refused = 0;
+
+// Store-page reads (research/store-checks.json) win over a roundup's price for the same link, and its drop list
+// leaves out links that could not be shown to open the product.
+const storeChecks = JSON.parse(readFileSync(new URL('../research/store-checks.json', import.meta.url), 'utf8'));
+const storeReads = new Map(storeChecks.reads.map((r) => [r.url, r]));
+
+/** Apply a store-page read to a research row; a changed price voids the roundup's claims, which were about its price. */
+function withStoreRead(row) {
+  const read = storeReads.get(row.url);
+  if (!read) return row;
+  const moved = read.price !== row.price || read.was !== row.was;
+  return {
+    ...row,
+    price: read.price,
+    was: read.was,
+    was_label: 'was',
+    source: read.source,
+    source_url: row.url,
+    checked_utc: read.checked_utc,
+    evidence: moved ? '' : row.evidence,
+    low_claim: moved ? 'none' : row.low_claim,
+    other_stores: moved ? [] : row.other_stores,
+  };
+}
 for (const file of files) {
   const rows = JSON.parse(readFileSync(file, 'utf8'));
-  for (const row of rows) {
+  // A price cannot have been read after the file that records it was written: clamp any later stated time to that.
+  const writtenAt = new Date(statSync(file).mtimeMs).toISOString().slice(0, 16) + 'Z';
+  for (const row of rows) if (normalizeTime(row.checked_utc) > writtenAt) row.checked_utc = writtenAt;
+  for (const raw of rows) {
+    const dropped = storeChecks.drop.find((d) => String(raw.url).includes(d.match));
+    if (dropped) {
+      refused++;
+      console.log(`dropped: ${raw.product} @ ${raw.store}: ${dropped.why}`);
+      continue;
+    }
+    const row = withStoreRead(raw);
     const problems = check(row);
     if (problems.length) {
       refused++;

@@ -1,0 +1,20 @@
+{
+  "note": "Prices read by Lowball's agent on the store's own product page in a real browser (Walmart, 2026-11-28 16:34 UTC). A store read replaces the roundup's price for that link. Links listed under drop are left out, each with why.",
+  "reads": [
+    { "url": "https://www.walmart.com/ip/20082251659", "price": 89.94, "was": 239, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" },
+    { "url": "https://www.walmart.com/ip/15200300942", "price": 31.98, "was": 79.99, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" },
+    { "url": "https://www.walmart.com/ip/2258193826", "price": 59, "was": 94.97, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" },
+    { "url": "https://www.walmart.com/ip/14323309339", "price": 159, "was": 179, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" },
+    { "url": "https://www.walmart.com/ip/5152138331", "price": 279, "was": 389.99, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" },
+    { "url": "https://www.walmart.com/ip/5449194708", "price": 99, "was": 150, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" },
+    { "url": "https://www.walmart.com/ip/9557811804", "price": 29.99, "was": 69.98, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" },
+    { "url": "https://www.walmart.com/ip/14562011690", "price": 79, "was": 89.98, "checked_utc": "2026-11-28T16:34Z", "source": "Walmart product page" }
+  ],
+  "drop": [
+    { "match": "walmart.com/ip/12516374178", "why": "the item ID the roundup gave opens a different Keurig model at another price" },
+    { "match": "homedepot.com/p/", "why": "link built from an item ID, not shown by the source, and the store page could not be opened to confirm it" },
+    { "match": "lowes.com/pd/", "why": "link built from an item ID; one tried opened Lowe's 404 page" },
+    { "match": "bestbuycreators.7tiv.net/7XgqMd", "why": "the source uses this one link for four different Fitbit models" },
+    { "match": "bestbuycreators.7tiv.net/gR1DQr", "why": "the same iPhone Air 256GB at Best Buy is already listed from The Shortcut with a direct Best Buy link" }
+  ]
+}

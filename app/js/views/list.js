@@ -16,7 +16,7 @@ export function renderList(el, deals, query, setQuery, latest) {
       <section class="results" aria-live="polite">
         ${phoneBarHtml(deals, query, counts)}
         ${resultsHeadHtml(results.length, deals.length, query)}
-        ${results.length ? topPicksHtml(results.slice(0, 3), latest) + `<div class="rows">${results.slice(3).map((d) => rowHtml(d, latest)).join('')}</div>` : emptyHtml()}
+        ${results.length ? topPicksHtml(results.slice(0, 3), latest) + `<div class="rows">${results.slice(1).map((d, i) => rowHtml(d, latest, i < 2 ? 'row-phone-only' : '')).join('')}</div>` : emptyHtml()}
       </section>
     </div>`;
   wireList(el, query, setQuery);
@@ -115,10 +115,11 @@ function topPicksHtml(top, latest) {
   }).join('')}</div>`;
 }
 
-function rowHtml(deal, latest) {
+/** One deal as a dense row; `extra` marks the rows that repeat the top picks, shown only where the picks fold away. */
+function rowHtml(deal, latest, extra = '') {
   const v = VERDICTS[deal._verdict];
   return `
-    <article class="row" data-v="${deal._verdict}">
+    <article class="row ${extra}" data-v="${deal._verdict}">
       <div class="row-tags"><span class="store-tag">${esc(deal.store)}</span><span class="verdict ${v.cls}">${v.label}</span></div>
       <div class="row-main">
         <h3><a href="#/deal/${encodeURIComponent(deal.id)}">${esc(deal.product)}</a></h3>
