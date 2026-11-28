@@ -1,0 +1,6 @@
+[
+  { "file": "1-deals.jpg", "path": "#/", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "2-filtered.jpg", "path": "#/?cat=Gaming&min=40&sort=off", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "3-deal.jpg", "path": "#/deal/nintendo-switch-2-mario-kart-world-bundle-walmart", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "4-phone.jpg", "path": "#/", "viewport": { "width": 390, "height": 844 } }
+]

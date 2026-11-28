@@ -1,0 +1,164 @@
+// The deal list: the filter rail (search, sort, discount, verdict, category, store), the results header with the
+// filters that are on, the top pick and one dense row per deal.
+import { checkedShort, esc, host, money, percent } from '../format.js';
+import { VERDICTS, VERDICT_ORDER, bestOther, verdictReason } from '../verdict.js';
+import { applyQuery, facetCounts, facetValues } from '../filters.js';
+import { MIN_STEPS, SORTS, activeCount, blankQuery, toggle } from '../query.js';
+
+/** Render the list view into `el`; `setQuery` is called with a new filter set on every change. */
+export function renderList(el, deals, query, setQuery, latest) {
+  const hadFocus = document.activeElement?.id === 'search' ? document.activeElement.selectionStart : null;
+  const results = applyQuery(deals, query);
+  const counts = facetCounts(deals, query);
+  el.innerHTML = `
+    <div class="finder">
+      <aside class="rail" id="rail" aria-label="Search and filters">${railHtml(deals, query, counts)}</aside>
+      <section class="results" aria-live="polite">
+        ${phoneBarHtml(deals, query, counts)}
+        ${resultsHeadHtml(results.length, deals.length, query)}
+        ${results.length ? topPickHtml(results[0], latest) + results.slice(1).map((d) => rowHtml(d, latest)).join('') : emptyHtml()}
+      </section>
+    </div>`;
+  wireList(el, query, setQuery);
+  if (hadFocus !== null) {
+    const box = el.querySelector('#search');
+    box.focus();
+    box.setSelectionRange(hadFocus, hadFocus);
+  }
+}
+
+function railHtml(deals, query, counts) {
+  const n = activeCount(query);
+  return `
+    <label class="rail-search"><span class="sr">Search deals</span>
+      <input id="search" type="search" placeholder="Search product, brand, store or code" value="${esc(query.q)}" autocomplete="off"></label>
+    <label class="rail-sort">Sort by
+      <select id="sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}"${k === query.sort ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+    <h4>At least off</h4>
+    <div class="seg" role="group" aria-label="Minimum discount">
+      ${MIN_STEPS.map((m) => `<button type="button" class="seg-btn" data-min="${m}" aria-pressed="${query.min === m}">${m ? `${m}%+` : 'Any'}<b>${counts.mins.get(m) ?? 0}</b></button>`).join('')}
+    </div>
+    <h4>Is it really a deal?</h4>
+    <ul class="checks">${VERDICT_ORDER.map((v) => checkHtml('verdict', v, `<span class="verdict ${VERDICTS[v].cls}">${VERDICTS[v].label}</span>`, counts.verdicts.get(v) ?? 0, query.verdicts.includes(v), VERDICTS[v].blurb)).join('')}</ul>
+    <h4>Category</h4>
+    <div class="chips">${facetValues(deals, 'category').map((c) => chipHtml('cat', c, counts.cats.get(c) ?? 0, query.cats.includes(c))).join('')}</div>
+    <h4>Store</h4>
+    <ul class="checks checks-2">${facetValues(deals, 'store').map((s) => checkHtml('store', s, esc(s), counts.stores.get(s) ?? 0, query.stores.includes(s))).join('')}</ul>
+    ${n ? `<button type="button" class="btn btn-quiet rail-reset" data-reset>Clear ${n} filter${n > 1 ? 's' : ''}</button>` : ''}`;
+}
+
+function checkHtml(kind, value, label, count, on, title = '') {
+  return `<li><label class="check${count ? '' : ' is-zero'}"${title ? ` title="${esc(title)}"` : ''}>
+    <input type="checkbox" data-${kind}="${esc(value)}"${on ? ' checked' : ''}> ${label} <b>${count}</b></label></li>`;
+}
+
+function chipHtml(kind, value, count, on) {
+  return `<button type="button" class="chip" data-${kind}="${esc(value)}" aria-pressed="${on}">${esc(value)} <b>${count}</b></button>`;
+}
+
+/** On a phone the rail folds away: search, a Filters button with its count and the categories as a strip. */
+function phoneBarHtml(deals, query, counts) {
+  const n = activeCount(query) - (query.q ? 1 : 0);
+  return `
+    <div class="phonebar">
+      <div class="phonebar-row">
+        <input id="search-phone" type="search" placeholder="Search deals" value="${esc(query.q)}" aria-label="Search deals">
+        <button type="button" class="btn btn-quiet" data-open-rail>Filters${n ? ` · ${n}` : ''}</button>
+      </div>
+      <div class="strip">${MIN_STEPS.slice(1).map((m) => `<button type="button" class="chip" data-min="${m}" aria-pressed="${query.min === m}">${m}%+</button>`).join('')}${facetValues(deals, 'category').map((c) => chipHtml('cat', c, counts.cats.get(c) ?? 0, query.cats.includes(c))).join('')}</div>
+    </div>`;
+}
+
+function resultsHeadHtml(shown, total, query) {
+  const pills = [
+    ...(query.q ? [['q', query.q, `"${query.q}"`]] : []),
+    ...(query.min ? [['min', query.min, `${query.min}%+ off`]] : []),
+    ...query.verdicts.map((v) => ['verdict', v, VERDICTS[v].label]),
+    ...query.cats.map((c) => ['cat', c, c]),
+    ...query.stores.map((s) => ['store', s, s]),
+  ];
+  return `
+    <div class="results-head">
+      <p><strong>${shown}</strong> of ${total} deals <span class="muted">· sorted by ${SORTS[query.sort].toLowerCase()}</span></p>
+      <div class="pills">${pills.map(([k, v, label]) => `<button type="button" class="pill" data-drop="${k}" data-value="${esc(v)}">${esc(label)} <span aria-hidden="true">×</span><span class="sr">remove</span></button>`).join('')}</div>
+    </div>`;
+}
+
+function metaHtml(deal, latest) {
+  const other = bestOther(deal);
+  const ladder = other
+    ? other.price > deal.price
+      ? `<span class="beat">${money(other.price - deal.price)} under ${esc(other.store)}</span>`
+      : `<span>also ${esc(other.store)} ${money(other.price)}</span>`
+    : '';
+  return `<span class="when">checked ${checkedShort(deal.checked, latest)}</span><span>read at <a href="${esc(deal.sourceUrl)}" target="_blank" rel="noopener" title="${esc(deal.source)}">${esc(host(deal.sourceUrl))}</a></span>${deal.code ? `<span class="code">${esc(deal.code)}</span>` : ''}${ladder}`;
+}
+
+function topPickHtml(deal, latest) {
+  const v = VERDICTS[deal._verdict];
+  return `
+    <article class="pick">
+      <div class="pick-main">
+        <p class="pick-kicker">Top of this list <span class="verdict ${v.cls}">${v.label}</span> <span class="score-dot">Score ${deal._score}</span></p>
+        <h2><a href="#/deal/${encodeURIComponent(deal.id)}">${esc(deal.product)}</a></h2>
+        <p class="pick-why">${esc(verdictReason(deal))}</p>
+        <p class="meta"><span class="store-tag">${esc(deal.store)}</span>${metaHtml(deal, latest)}</p>
+      </div>
+      <div class="pick-price">
+        <p><strong>${money(deal.price)}</strong> <span class="was">${money(deal.was)}</span></p>
+        <p><span class="off-tag">${percent(deal._off)} off</span> save ${money(deal._saved)}</p>
+        <div class="pick-act"><a class="btn btn-hot" href="${esc(deal.url)}" target="_blank" rel="noopener">Shop at ${esc(deal.store)} ↗</a>
+        <a class="btn btn-quiet" href="#/deal/${encodeURIComponent(deal.id)}">Details</a></div>
+      </div>
+    </article>`;
+}
+
+function rowHtml(deal, latest) {
+  const v = VERDICTS[deal._verdict];
+  return `
+    <article class="row">
+      <div class="row-tags"><span class="store-tag">${esc(deal.store)}</span><span class="verdict ${v.cls}">${v.label}</span></div>
+      <div class="row-main">
+        <h3><a href="#/deal/${encodeURIComponent(deal.id)}">${esc(deal.product)}</a></h3>
+        <p class="row-why">${esc(verdictReason(deal))}</p>
+        <p class="meta">${metaHtml(deal, latest)}</p>
+      </div>
+      <div class="row-price"><span class="was">${money(deal.was)}</span><strong>${money(deal.price)}</strong></div>
+      <div class="row-off"><span class="off">−${percent(deal._off)}</span><span class="muted">save ${money(deal._saved)}</span></div>
+      <div class="row-act"><a class="btn" href="${esc(deal.url)}" target="_blank" rel="noopener">Go to store ↗</a><span class="score-dot">Score ${deal._score}</span></div>
+    </article>`;
+}
+
+function emptyHtml() {
+  return `<div class="empty"><p><strong>No deal passes all of these filters.</strong></p><p>Take one off above, or <button type="button" class="linklike" data-reset>clear them all</button>.</p></div>`;
+}
+
+/** One delegated listener per kind of control. */
+function wireList(el, query, setQuery) {
+  const next = (patch) => setQuery({ ...query, ...patch });
+  const onSearch = (e) => next({ q: e.target.value });
+  el.querySelector('#search').addEventListener('input', onSearch);
+  el.querySelector('#search-phone').addEventListener('input', onSearch);
+  el.querySelector('#sort').addEventListener('change', (e) => next({ sort: e.target.value }));
+  el.querySelector('.finder').addEventListener('click', (e) => {
+    const t = e.target.closest('button, input');
+    if (!t) return;
+    if (t.dataset.min !== undefined) next({ min: Number(t.dataset.min) === query.min ? 0 : Number(t.dataset.min) });
+    else if (t.dataset.cat !== undefined) next({ cats: toggle(query.cats, t.dataset.cat) });
+    else if (t.dataset.store !== undefined) next({ stores: toggle(query.stores, t.dataset.store) });
+    else if (t.dataset.verdict !== undefined) next({ verdicts: toggle(query.verdicts, t.dataset.verdict) });
+    else if (t.dataset.reset !== undefined) setQuery({ ...blankQuery(), sort: query.sort });
+    else if (t.dataset.openRail !== undefined) el.querySelector('#rail').classList.toggle('is-open');
+    else if (t.dataset.drop !== undefined) dropFilter(query, t.dataset.drop, t.dataset.value, setQuery);
+  });
+}
+
+function dropFilter(query, kind, value, setQuery) {
+  const q = { ...query };
+  if (kind === 'q') q.q = '';
+  else if (kind === 'min') q.min = 0;
+  else if (kind === 'verdict') q.verdicts = query.verdicts.filter((v) => v !== value);
+  else if (kind === 'cat') q.cats = query.cats.filter((v) => v !== value);
+  else if (kind === 'store') q.stores = query.stores.filter((v) => v !== value);
+  setQuery(q);
+}
