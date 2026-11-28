@@ -2,8 +2,8 @@
 // Rules, in order (the first that matches decides):
 //   NEW LOW   the source that showed the price says it is the lowest it has tracked
 //   AT LOW    the source says it matches an earlier low (Prime Day, last Black Friday, an all-time low)
-//   CHECK WAS a cut of 50% or more measured against a list price or MSRP, with no price history given:
-//             the "was" may be a price few people ever paid, so the real saving is likely smaller
+//   CHECK WAS a cut of 50% or more against a list, original or MSRP price (60% or more against any "was") that the
+//             source does not back with any history: the "was" may be a price few people ever paid
 //   STRONG    a cut of 30% or more
 //   ROUTINE   a smaller cut, the kind the store runs outside Black Friday too
 
@@ -11,7 +11,7 @@ export const VERDICTS = {
   low: { label: 'New low', cls: 'verdict-low', blurb: 'The source says no lower price has been tracked.' },
   match: { label: 'At its low', cls: 'verdict-match', blurb: 'The source says it matches the best price seen before.' },
   good: { label: 'Strong', cls: 'verdict-good', blurb: '30% or more off the usual price, no padding sign.' },
-  padded: { label: 'Check was', cls: 'verdict-padded', blurb: '50%+ off a list price with no history: the "was" may be padded.' },
+  padded: { label: 'Check was', cls: 'verdict-padded', blurb: 'A 50-60%+ cut that no price history backs: the "was" may be padded.' },
   routine: { label: 'Routine', cls: 'verdict-routine', blurb: 'Under 30% off: a sale this store runs often.' },
 };
 
@@ -27,14 +27,20 @@ export function saving(deal) {
   return Math.round((deal.was - deal.price) * 100) / 100;
 }
 
-const LIST_LABELS = new Set(['list price', 'msrp']);
+const LIST_LABELS = new Set(['list price', 'msrp', 'original price']);
+
+/** A big cut nobody vouches for: 50%+ off a list/original price, or 60%+ off any "was", with no claim from the source. */
+function unvouchedCut(deal, off) {
+  if (deal.evidence) return false;
+  return off >= 0.6 || (off >= 0.5 && LIST_LABELS.has(String(deal.wasLabel).toLowerCase()));
+}
 
 /** Which verdict a deal earns, by the rules above. */
 export function verdictKey(deal) {
   if (deal.lowClaim === 'new_low') return 'low';
   if (deal.lowClaim === 'matches_low') return 'match';
   const off = discount(deal);
-  if (off >= 0.5 && LIST_LABELS.has(String(deal.wasLabel).toLowerCase()) && !deal.evidence) return 'padded';
+  if (unvouchedCut(deal, off)) return 'padded';
   if (off >= 0.3) return 'good';
   return 'routine';
 }
@@ -44,9 +50,10 @@ export function verdictReason(deal) {
   const key = verdictKey(deal);
   const source = shortSource(deal.source);
   if (deal.evidence) return `"${deal.evidence}", says ${source}.`;
-  if (key === 'padded') return `Measured against the ${deal.wasLabel}; ${source} gives no price history.`;
-  if (key === 'good') return `${percent(discount(deal))} below the ${deal.wasLabel} price; ${source} gives no price history.`;
-  return `Only ${percent(discount(deal))} below the ${deal.wasLabel}; no sign it beats an ordinary sale.`;
+  const was = /price|msrp/i.test(deal.wasLabel) ? deal.wasLabel : `${deal.wasLabel} price`;
+  if (key === 'padded') return `${percent(discount(deal))} off the ${was}, but ${source} gives no history for it.`;
+  if (key === 'good') return `${percent(discount(deal))} below the ${was}; ${source} gives no price history.`;
+  return `Only ${percent(discount(deal))} below the ${was}; no sign it beats an ordinary sale.`;
 }
 
 /** "NBC Select best Black Friday deals (updated Nov 28)" -> "NBC Select". */

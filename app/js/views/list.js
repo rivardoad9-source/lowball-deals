@@ -16,7 +16,7 @@ export function renderList(el, deals, query, setQuery, latest) {
       <section class="results" aria-live="polite">
         ${phoneBarHtml(deals, query, counts)}
         ${resultsHeadHtml(results.length, deals.length, query)}
-        ${results.length ? topPickHtml(results[0], latest) + results.slice(1).map((d) => rowHtml(d, latest)).join('') : emptyHtml()}
+        ${results.length ? topPicksHtml(results.slice(0, 3), latest) + `<div class="rows">${results.slice(3).map((d) => rowHtml(d, latest)).join('')}</div>` : emptyHtml()}
       </section>
     </div>`;
   wireList(el, query, setQuery);
@@ -84,39 +84,41 @@ function resultsHeadHtml(shown, total, query) {
     </div>`;
 }
 
-function metaHtml(deal, latest) {
+/** "3 stores · best here by $10" when the source named the product elsewhere, linking to the comparison. */
+function compareHtml(deal) {
+  const others = deal.others ?? [];
+  if (!others.length) return '';
   const other = bestOther(deal);
-  const ladder = other
-    ? other.price > deal.price
-      ? `<span class="beat">${money(other.price - deal.price)} under ${esc(other.store)}</span>`
-      : `<span>also ${esc(other.store)} ${money(other.price)}</span>`
-    : '';
-  return `<span class="when">checked ${checkedShort(deal.checked, latest)}</span><span>read at <a href="${esc(deal.sourceUrl)}" target="_blank" rel="noopener" title="${esc(deal.source)}">${esc(host(deal.sourceUrl))}</a></span>${deal.code ? `<span class="code">${esc(deal.code)}</span>` : ''}${ladder}`;
+  const gap = other.price - deal.price;
+  const text = gap > 0.005 ? `best here by ${money(gap)}` : gap < -0.005 ? `${money(-gap)} less at ${esc(other.store)}` : 'same price';
+  return `<a class="cmp" href="#/deal/${encodeURIComponent(deal.id)}">${others.length + 1} stores · ${text}</a>`;
 }
 
-function topPickHtml(deal, latest) {
-  const v = VERDICTS[deal._verdict];
-  return `
-    <article class="pick">
-      <div class="pick-main">
-        <p class="pick-kicker">Top of this list <span class="verdict ${v.cls}">${v.label}</span> <span class="score-dot">Score ${deal._score}</span></p>
-        <h2><a href="#/deal/${encodeURIComponent(deal.id)}">${esc(deal.product)}</a></h2>
-        <p class="pick-why">${esc(verdictReason(deal))}</p>
-        <p class="meta"><span class="store-tag">${esc(deal.store)}</span>${metaHtml(deal, latest)}</p>
-      </div>
-      <div class="pick-price">
-        <p><strong>${money(deal.price)}</strong> <span class="was">${money(deal.was)}</span></p>
-        <p><span class="off-tag">${percent(deal._off)} off</span> save ${money(deal._saved)}</p>
-        <div class="pick-act"><a class="btn btn-hot" href="${esc(deal.url)}" target="_blank" rel="noopener">Shop at ${esc(deal.store)} ↗</a>
-        <a class="btn btn-quiet" href="#/deal/${encodeURIComponent(deal.id)}">Details</a></div>
-      </div>
+function metaHtml(deal, latest) {
+  return `<span class="when">checked ${checkedShort(deal.checked, latest)}</span><span>read at <a href="${esc(deal.sourceUrl)}" target="_blank" rel="noopener" title="${esc(deal.source)}">${esc(host(deal.sourceUrl))}</a></span>${deal.code ? `<span class="code">${esc(deal.code)}</span>` : ''}${compareHtml(deal)}`;
+}
+
+/** The first three results as cards: what a shopper should look at first under the current filters and sort. */
+function topPicksHtml(top, latest) {
+  return `<div class="picks">${top.map((deal, i) => {
+    const v = VERDICTS[deal._verdict];
+    return `
+    <article class="pick" data-v="${deal._verdict}">
+      <p class="pick-kicker"><span class="pick-rank">#${i + 1}</span><span class="verdict ${v.cls}">${v.label}</span><span class="score-dot">Score ${deal._score}</span></p>
+      <h2><a href="#/deal/${encodeURIComponent(deal.id)}">${esc(deal.product)}</a></h2>
+      <p class="pick-why">${esc(verdictReason(deal))}</p>
+      <p class="pick-price"><strong>${money(deal.price)}</strong> <span class="was">${money(deal.was)}</span> <span class="off-tag">−${percent(deal._off)}</span></p>
+      <p class="meta"><span class="store-tag">${esc(deal.store)}</span><span class="when">checked ${checkedShort(deal.checked, latest)}</span>${deal.code ? `<span class="code">${esc(deal.code)}</span>` : ''}</p>
+      <p class="meta">read at ${esc(host(deal.sourceUrl))}${compareHtml(deal)}</p>
+      <a class="btn btn-hot btn-wide" href="${esc(deal.url)}" target="_blank" rel="noopener">Shop at ${esc(deal.store)} ↗</a>
     </article>`;
+  }).join('')}</div>`;
 }
 
 function rowHtml(deal, latest) {
   const v = VERDICTS[deal._verdict];
   return `
-    <article class="row">
+    <article class="row" data-v="${deal._verdict}">
       <div class="row-tags"><span class="store-tag">${esc(deal.store)}</span><span class="verdict ${v.cls}">${v.label}</span></div>
       <div class="row-main">
         <h3><a href="#/deal/${encodeURIComponent(deal.id)}">${esc(deal.product)}</a></h3>
@@ -125,7 +127,7 @@ function rowHtml(deal, latest) {
       </div>
       <div class="row-price"><span class="was">${money(deal.was)}</span><strong>${money(deal.price)}</strong></div>
       <div class="row-off"><span class="off">−${percent(deal._off)}</span><span class="muted">save ${money(deal._saved)}</span></div>
-      <div class="row-act"><a class="btn" href="${esc(deal.url)}" target="_blank" rel="noopener">Go to store ↗</a><span class="score-dot">Score ${deal._score}</span></div>
+      <div class="row-act"><a class="btn btn-hot" href="${esc(deal.url)}" target="_blank" rel="noopener">Go to store ↗</a><span class="score-dot">Score ${deal._score}</span></div>
     </article>`;
 }
 

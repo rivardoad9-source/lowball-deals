@@ -1,12 +1,11 @@
-// Lowball's entry point: loads the deal data, fills the masthead numbers and routes the hash to a view.
-import { deals as rawDeals } from './data/deals.js';
+// Lowball's entry point: loads the deal data, fills the masthead numbers and routes the hash to a view. The deal data
+// and the deal and method views come in by import(), so the first paint needs only the shell and the list code.
 import { prepare } from './filters.js';
 import { parseHash, listHash } from './query.js';
 import { renderList } from './views/list.js';
-import { renderDetail } from './views/detail.js';
-import { renderHow } from './views/how.js';
 import { checkedShort } from './format.js';
 
+const { deals: rawDeals } = await import('./data/deals.js');
 const deals = prepare(rawDeals);
 const latest = deals.reduce((a, d) => (d.checked > a ? d.checked : a), '');
 const app = document.getElementById('app');
@@ -40,15 +39,19 @@ function setQuery(query) {
   renderList(app, deals, query, setQuery, latest);
 }
 
-function route() {
+async function route() {
   const r = parseHash(location.hash);
   for (const a of document.querySelectorAll('.topnav a')) {
     a.toggleAttribute('aria-current', (a.getAttribute('href') === '#/how') === (r.view === 'how'));
     if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
   }
-  if (r.view === 'deal') renderDetail(app, deals, r.id);
-  else if (r.view === 'how') renderHow(app, deals, sourceTally());
-  else renderList(app, deals, r.query, setQuery, latest);
+  if (r.view === 'deal') {
+    const { renderDetail } = await import('./views/detail.js');
+    renderDetail(app, deals, r.id);
+  } else if (r.view === 'how') {
+    const { renderHow } = await import('./views/how.js');
+    renderHow(app, deals, sourceTally());
+  } else renderList(app, deals, r.query, setQuery, latest);
 }
 
 fillStats();

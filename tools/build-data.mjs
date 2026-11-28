@@ -31,6 +31,8 @@ function normalizeTime(t) {
 function sourceClaim(text) {
   const t = String(text || '').trim().replace(/^["']|["']$/g, '');
   if (!t || /^page card shows/i.test(t) || /^\$?\d+(\.\d+)?%?\s*(off|discount)\.?$/i.test(t) || /^save \$?\d/i.test(t)) return '';
+  // Only words about the price itself count as evidence; "editor's pick" or a product review does not.
+  if (!/low|lowest|price|record|cheap|ever|since|history|all-time|match|month|year|prime day|last black friday/i.test(t)) return '';
   return t.length > 110 ? `${t.slice(0, 107).replace(/\s+\S*$/, '')}…` : t;
 }
 
@@ -63,7 +65,8 @@ for (const file of files) {
     }
     const deal = {
       id: '',
-      product: row.product.trim(),
+      // A source that drops the brand ("Essential Pan Tilt") gets it back in front, so a shopper can find the item.
+      product: row.product.toLowerCase().includes(row.brand.trim().toLowerCase()) ? row.product.trim() : `${row.brand.trim()} ${row.product.trim()}`,
       brand: row.brand.trim(),
       category: row.category,
       store: row.store.trim(),
